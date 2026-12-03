@@ -120,6 +120,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--red);width:16px;height
 .search{position:relative;flex:1 1 280px}
 .search input{padding-left:34px!important;padding-right:38px!important;min-height:40px!important;font-size:15px!important}
 .search .mag{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--text-3);pointer-events:none}
+.search input::-webkit-search-cancel-button,.search input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.search input::-ms-clear{display:none}
 .search .clr{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:30px;height:30px;min-height:30px;padding:0;border:none;background:var(--bg-hover);border-radius:50%;font-size:14px;color:var(--text-2);display:none}
 .search .clr.on{display:inline-flex}
 .search .clr:hover{background:var(--text-1);color:#fff}
@@ -223,6 +225,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--red);width:16px;height
 button.sent{background:var(--green-bg);color:var(--green-text);border-color:var(--green-border)}
 button.sent:hover{background:#d7eed9;border-color:var(--green)}
 .grp-h .acts .xs{min-height:30px}
+.grp-h.lt-sel,.grp-h:hover{background:#F2F2F2}
+.grp-h .icon-btn:hover{color:var(--red)}
 .lt.child{grid-template-columns:minmax(0,1fr) auto}
 .page-svg.zoomable{cursor:zoom-in}
 .lightbox{position:fixed;inset:0;z-index:75;background:rgba(15,15,15,.82);display:none;overflow-y:auto;padding:40px 16px 60px;cursor:zoom-out}
@@ -396,7 +400,7 @@ button.sent:hover{background:#d7eed9;border-color:var(--green)}
       <div class="tools">
         <div class="search">
           <svg class="mag" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <input id="q" type="search" placeholder="Search name, email, title, abstract #, symposium…" autocomplete="off" aria-label="Search letters">
+          <input id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="Search name, email, title, abstract #, symposium…" autocomplete="off" aria-label="Search letters">
           <button class="clr" id="qClr" aria-label="Clear search" title="Clear search">✕</button>
         </div>
         <select id="fKind" aria-label="Filter by type"></select>
@@ -687,7 +691,7 @@ function renderSettings(){const y=Y();
  for(const el of $$('[data-ev]'))el.value=y.event[el.dataset.ev]??'';
  $('#tzCustomWrap').hidden=y.event.tzStyle!=='custom';tzSample();
  const types=[...new Set([...Object.keys(y.kindMap),...y.people.map(p=>p.type).filter(Boolean)])].sort();
- $('#kindMap').innerHTML=types.map(t=>`<span>${esc(t)}</span><select data-kind="${esc(t)}">${KINDS.map(k=>`<option value="${k}"${kindOf({type:t},y)===k?' selected':''}>${k}</option>`).join('')}</select>`).join('');
+ $('#kindMap').innerHTML=types.map(t=>`<span>${esc(t)}</span><select data-kind="${esc(t)}">${KINDS.map(k=>`<option value="${k}"${kindOf({type:t},y)===k?' selected':''}>${cap(k)}</option>`).join('')}</select>`).join('');
  const tokenList=['name','first','last','company','address','city','state','country','email','symposium','title','kind','Kind','when','date','time','abstract','count','presentations','hasHave','today','meeting','meetingDates','location','venue','hostCity','year'];
  $('#tplFields').innerHTML=TPL_ORDER.map(k=>{const [,lab,hint,rows]=SEC_INFO[k];return `<label for="tpl_${k}">${esc(lab)}</label><textarea id="tpl_${k}" data-tpl="${k}" rows="${rows}">${esc(y.tpl[k])}</textarea>${hint?`<div class="hint">${esc(hint)}</div>`:''}`}).join('')+
   `<div class="sub-h">Merge fields (click to add at the cursor)</div><div class="chips" id="tokChips">${tokenList.map(t=>`<button class="chip" data-tok="${t}">{${t}}</button>`).join('')}</div><div class="hint">Use <b>**bold**</b> or <b>__italic__</b> anywhere. Changes apply to every letter except text you edited on a single letter.</div><div class="btns"><button id="btnResetText">Reset wording</button></div>`;
@@ -706,19 +710,22 @@ function patSample(){const y=Y();const p=y.people[0]||{id:'x',name:'Alan Luo',ab
 
 /* ---------------- render: filters & list ---------------- */
 function renderFilters(){const y=Y();const types=[...new Set(y.people.map(p=>p.type).filter(Boolean))].sort();
- $('#fKind').innerHTML=`<option value="all">All types</option>`+KINDS.map(k=>`<option value="k:${k}">All ${k}</option>`).join('')+types.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
+ $('#fKind').innerHTML=`<option value="all">All types</option>`+KINDS.map(k=>`<option value="k:${k}">All ${cap(k)}</option>`).join('')+types.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
  if(![...$('#fKind').options].some(o=>o.value===view.kind))view.kind='all';$('#fKind').value=view.kind;
  const syms=[...new Set(y.people.map(p=>p.symposium).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  $('#fSym').innerHTML=`<option value="all">All symposia (${syms.length})</option>`+syms.map(s=>`<option value="${esc(s)}">${esc(s.length>60?s.slice(0,58)+'…':s)}</option>`).join('');
  if(view.sym!=='all'&&!syms.includes(view.sym))view.sym='all';$('#fSym').value=view.sym;$('#fStatus').value=view.status;
  $('#peopleCnt').textContent=y.people.length?y.people.length.toLocaleString()+' presentations':''}
-const kindBadge=(p,y)=>{const k=kindOf(p,y);return `<span class="badge b-kind-${k}">${esc(k)}</span>${p.type&&norm(p.type)!==k?`<span class="badge b-neutral">${esc(p.type)}</span>`:''}`};
-function sentBtn(st,attr){return st==='sent'?`<button class="xs sent" ${attr} title="Click to clear the Sent mark">Sent ✓</button>`:`<button class="xs" ${attr}>${st==='partial'?'Send (part sent)':'Send'}</button>`}
-function itemMeta(p,y){const when=ymd(p.date)?`${fmtDate(p.date,true)}${fmtTime(p.time)?' · '+fmtTime(p.time):''}`:'';
- return `<div class="lt-top">${kindBadge(p,y)}<span class="abs">#${esc(p.abstract||'—')}</span>${when?`<span class="when">${esc(when)}</span>`:''}${isTBA(p)?'<span class="badge b-amber">TBA</span>':''}${p.src==='manual'?'<span class="badge b-neutral">Added by hand</span>':''}</div>
+const kindBadge=(p,y)=>{const k=kindOf(p,y);return `<span class="badge b-kind-${k}">${esc(cap(k))}</span>${p.type&&norm(p.type)!==k?`<span class="badge b-neutral">${esc(p.type)}</span>`:''}`};
+const TRASH='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v5M9.4 6.5v5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function sentBtn(st,many){return st==='sent'?`<button class="xs sent" data-ca="send" title="Click to clear the Sent mark">Sent ✓</button>`:`<button class="xs" data-ca="send">${st==='partial'?'Send (part sent)':'Send'+(many?' all':'')}</button>`}
+function itemMeta(p,y,L){const when=ymd(p.date)?`${fmtDate(p.date,true)}${fmtTime(p.time)?' · '+fmtTime(p.time):''}`:'';
+ return `<div class="lt-top">${kindBadge(p,y)}<span class="abs">#${esc(p.abstract||'—')}</span>${when?`<span class="when">${esc(when)}</span>`:''}${isTBA(p)?'<span class="badge b-amber">TBA</span>':''}${p.src==='manual'?'<span class="badge b-neutral">Added by hand</span>':''}${L&&sentState(L)==='sent'?'<span class="badge b-green">Sent</span>':''}${L&&hasOv(L)?'<span class="badge b-blue">Edited</span>':''}</div>
   <div class="lt-title">${esc(clean(p.title))||'<em>No title</em>'}</div><div class="lt-sym">${esc(clean(p.symposium))}</div>`}
 function whoLine(p){return `<div class="sub">${esc([clean(p.company),clean(p.country)].filter(Boolean).join(' · '))}${clean(p.email)?' · '+esc(clean(p.email)):''}</div>`}
 function nameFlags(p){return `${!clean(p.name)?'<span class="badge b-amber">No name</span>':''}${!clean(p.email)?' <span class="badge b-amber">No email</span>':''}`}
+/* one card per speaker in both views; the card's actions act on the letter(s) shown in it */
+let CARDS=new Map();
 function renderList(){const y=Y();const ls=shownLetters();const box=$('#list');const tot=y.people.length;const comb=mode()==='combined';
  $('#h1').textContent=`${y.name} acceptance letters`;
  const nPres=ls.reduce((a,L)=>a+L.items.length,0);const speakers=new Set(ls.map(L=>L.key)).size;
@@ -729,19 +736,15 @@ function renderList(){const y=Y();const ls=shownLetters();const box=$('#list');c
  $('#qClr').classList.toggle('on',!!view.q);
  if(!tot){box.innerHTML=`<div class="empty"><h2>No speakers in ${esc(y.name)} yet</h2><p>Import the accepted-presentations spreadsheet, or add someone by hand.</p><div class="btns"><button class="dark" data-go="import">Import Excel / CSV…</button><button data-go="add">+ Add person</button></div></div>`;return}
  if(!ls.length){box.innerHTML=`<div class="empty"><h2>No matches</h2><p>Nothing matches the search and filters.</p><div class="btns"><button data-go="reset">Clear search and filters</button></div></div>`;return}
+ const m=new Map();for(const L of ls){if(!m.has(L.key))m.set(L.key,[]);m.get(L.key).push(L)}CARDS=m;const cs=[...m.entries()];
  let html='<div class="groups">';
- if(comb){for(const L of ls.slice(0,view.limit)){const p=L.base;const st=sentState(L);const selHere=L.items.some(i=>i.id===view.sel);
-   html+=`<div class="grp"><div class="grp-h lt${selHere?' sel':''}" data-id="${esc(p.id)}" data-key="${esc(L.key)}" tabindex="0"><div class="who"><div class="nm">${esc(clean(p.name))||'<em>No name</em>'} ${L.multi?`<span class="badge b-red">${L.items.length} presentations</span>`:''} ${nameFlags(p)} ${hasOv(L)?'<span class="badge b-blue">Edited</span>':''}</div>${whoLine(p)}</div>
-    <div class="acts"><button class="xs" data-la="pdf">PDF</button>${sentBtn(st,'data-la="send"')}<button class="xs" data-la="edit">Edit letter</button></div></div>`;
-   for(const q of L.items)html+=`<div class="lt child" data-id="${esc(q.id)}" tabindex="0"><div>${itemMeta(q,y)}</div><div class="lt-acts">${L.multi?'<button class="xs" data-a="pdf1" title="Download a separate letter for just this presentation">Single PDF</button>':''}<button class="xs" data-a="edit">Edit details</button><button class="icon-btn" data-a="del" title="Delete this presentation" aria-label="Delete">✕</button></div></div>`;
-   html+='</div>'}
-  if(ls.length>view.limit)html+=`</div><div class="more"><button data-go="more">Show more (${(ls.length-view.limit).toLocaleString()} more letters)</button></div>`;else html+='</div>'}
- else{const byKey=new Map();for(const L of ls){if(!byKey.has(L.key))byKey.set(L.key,[]);byKey.get(L.key).push(L)}const gs=[...byKey.values()];
-  for(const g of gs.slice(0,view.limit)){const p=g[0].base;const total=sameSpeaker(p).length;
-   html+=`<div class="grp"><div class="grp-h"><div class="who"><div class="nm">${esc(clean(p.name))||'<em>No name</em>'} ${total>1?`<span class="badge b-red">${total} letters</span>`:''} ${nameFlags(p)}</div>${whoLine(p)}</div>${total>1?`<div class="acts"><button class="xs" data-ga="pdfs" data-k="${esc(pkey(p))}">All ${total} PDFs</button></div>`:''}</div>`;
-   for(const L of g){const q=L.base;html+=`<div class="lt${view.sel===q.id?' sel':''}" data-id="${esc(q.id)}" tabindex="0"><div>${itemMeta(q,y)}${hasOv(L)?'<div style="margin-top:4px"><span class="badge b-blue">Edited</span></div>':''}</div><div class="lt-acts"><button class="xs" data-a="pdf1">PDF</button>${sentBtn(sentState(L),'data-a="send1"')}<button class="xs" data-a="edit">Edit</button><button class="icon-btn" data-a="del" title="Delete this presentation" aria-label="Delete">✕</button></div></div>`}
-   html+='</div>'}
-  html+='</div>';if(gs.length>view.limit)html+=`<div class="more"><button data-go="more">Show more (${(gs.length-view.limit).toLocaleString()} more speakers)</button></div>`}
+ for(const [key,letters] of cs.slice(0,view.limit)){const p=letters[0].base;const items=letters.flatMap(L=>L.items);const st=sentState({items});const many=letters.length>1;
+  const count=comb?(items.length>1?`<span class="badge b-red">${items.length} presentations</span>`:''):(many?`<span class="badge b-red">${letters.length} letters</span>`:'');
+  html+=`<div class="grp" data-key="${esc(key)}"><div class="grp-h" data-id="${esc(items[0].id)}" tabindex="0" style="cursor:pointer"><div class="who"><div class="nm">${esc(clean(p.name))||'<em>No name</em>'} ${count} ${nameFlags(p)} ${comb&&hasOv(letters[0])?'<span class="badge b-blue">Edited</span>':''}</div>${whoLine(p)}</div>
+   <div class="acts"><button class="xs" data-ca="pdf" title="${many?'Download these letters as a .zip':'Download the PDF'}">${many?`PDFs (${letters.length})`:'PDF'}</button>${sentBtn(st,many)}<button class="xs" data-ca="edit">Edit</button><button class="icon-btn" data-ca="del" title="Delete ${esc(clean(p.name)||'this speaker')}" aria-label="Delete">${TRASH}</button></div></div>`;
+  for(const L of letters)for(const q of L.items)html+=`<div class="lt child${view.sel===q.id?' sel':''}" data-id="${esc(q.id)}" tabindex="0"><div>${itemMeta(q,y,comb?null:L)}</div></div>`;
+  html+='</div>'}
+ html+='</div>';if(cs.length>view.limit)html+=`<div class="more"><button data-go="more">Show more (${(cs.length-view.limit).toLocaleString()} more speakers)</button></div>`;
  box.innerHTML=html}
 let pvToken=0,lastPv='';
 async function renderPreview(){const y=Y();const head=$('#pvHead'),body=$('#pvBody');const L=letterForSel();
@@ -751,8 +754,8 @@ async function renderPreview(){const y=Y();const head=$('#pvHead'),body=$('#pvBo
   const r=svgPages(letterOf([sample],y),y,art,null,'zoomable');lastPv=r.html;
   body.innerHTML='<div class="pv-note" style="background:#fff;color:var(--text-2);border-color:var(--border)">Sample letter. Pick a letter from the list to preview it.</div>'+r.html;return}
  const t=++pvToken;const p=byId(view.sel);const st=sentState(L);const comb=mode()==='combined';const all=sameSpeaker(p);
- head.innerHTML=`<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="t">${esc(clean(L.base.name))||'No name'}</div><div class="s">${L.multi?`One letter · ${L.items.length} presentations`:`#${esc(p.abstract||'—')} · ${esc(kindOf(p,y))}${!comb&&all.length>1?` · letter ${all.indexOf(p)+1} of ${all.length} for this speaker`:''}`}${st==='sent'?' · <b style="color:var(--green-text)">Sent</b>':st==='partial'?' · part sent':''}</div></div><button class="icon-btn pv-close" id="pvClose" aria-label="Close preview">✕</button></div>
-  <div class="btns"><button class="sm primary" data-pa="pdf">Download PDF</button>${st==='sent'?'<button class="sm sent" data-pa="send" title="Click to clear the Sent mark">Sent ✓</button>':'<button class="sm dark" data-pa="send">Send</button>'}<button class="sm" data-pa="edit">Edit letter</button><button class="sm" data-pa="zoom">Full view</button>${!comb&&all.length>1?`<button class="sm" data-pa="prev" aria-label="Previous letter">‹</button><button class="sm" data-pa="next" aria-label="Next letter">›</button>`:''}</div>`;
+ head.innerHTML=`<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="t">${esc(clean(L.base.name))||'No name'}</div><div class="s">${L.multi?`One letter · ${L.items.length} presentations`:`#${esc(p.abstract||'—')} · ${esc(cap(kindOf(p,y)))}${!comb&&all.length>1?` · letter ${all.indexOf(p)+1} of ${all.length} for this speaker`:''}`}${st==='sent'?' · <b style="color:var(--green-text)">Sent</b>':st==='partial'?' · part sent':''}</div></div><button class="icon-btn pv-close" id="pvClose" aria-label="Close preview">✕</button></div>
+  <div class="btns"><button class="sm primary" data-pa="pdf">Download PDF</button>${st==='sent'?'<button class="sm sent" data-pa="send" title="Click to clear the Sent mark">Sent ✓</button>':'<button class="sm dark" data-pa="send">Send</button>'}<button class="sm" data-pa="edit">Edit</button><button class="sm" data-pa="zoom">Full view</button>${L.multi?`<button class="sm" data-pa="pdf1" title="A separate letter for just the selected presentation">Single PDF (#${esc(p.abstract||'—')})</button>`:''}${!comb&&all.length>1?`<button class="sm" data-pa="prev" aria-label="Previous letter">‹</button><button class="sm" data-pa="next" aria-label="Next letter">›</button>`:''}</div>`;
  if(!window.jspdf){body.innerHTML='<div class="pv-empty">Loading the PDF engine…</div>';return}
  const art=await artFor(y);if(t!==pvToken)return;const r=svgPages(L,y,art,null,'zoomable');lastPv=r.html;
  body.innerHTML=(r.pages>1||r.shrunk?`<div class="pv-note">${r.pages>1?`Runs to ${r.pages} pages`:'Fits on one page'}${r.shrunk?`, with the text set at ${r.fs} pt`:''}.</div>`:'')+r.html}
@@ -792,50 +795,55 @@ function textEditor(getL,ov){const y=Y();
  const readOv=()=>{const L=getL();const base=letterText({...L,ov:{}},y,false);for(const [k] of SECS){const v=$('#ov_'+k).value;if(v.trim()===unprotect(base[k]).trim())delete ov[k];else ov[k]=v}};
  return {fillOv,readOv}}
 
-/* ---------------- edit a presentation / person ---------------- */
-const PF=[['name','Speaker name',1],['email','Email',1],['company','Company / affiliation',1],['address','Street address (optional)',1],['city','City',0],['state','State / province',0],['country','Country',0],['abstract','Abstract number',0],['type','Abstract type',0],['symposium','Symposium',1],['title','Presentation title',1]];
-function editPerson(id,tab){const y=Y();const isNew=!id;const orig=isNew?null:byId(id);
- const p=isNew?{id:uid(),src:'manual',name:'',email:'',company:'',address:'',abstract:'',city:'',state:'',country:'',type:'Oral',symposium:'',title:'',date:'',time:'',ov:{}}:{...orig,ov:{...(orig.ov||{})}};
- const comb=mode()==='combined';const groupN=isNew?1:sameSpeaker(orig).length;const showText=!(comb&&groupN>1);let cur=showText&&tab==='text'?'text':'details';
+/* ---------------- edit (one window for speaker, presentations and letter text) ---------------- */
+const SPF=[['name','Speaker name',1],['email','Email',1],['company','Company / affiliation',1],['address','Street address (optional)',1],['city','City',0],['state','State / province',0],['country','Country',0]];
+const PRF=[['abstract','Abstract number',0],['type','Abstract type',0],['symposium','Symposium',1],['title','Presentation title',1]];
+const fieldHTML=([k,lab,full],v,extra)=>`<div class="${full?'full':''}"><label for="pf_${k}">${lab}</label>${k==='title'||k==='address'?`<textarea id="pf_${k}" data-pf="${k}" rows="${k==='title'?3:2}">${esc(v||'')}</textarea>`:`<input id="pf_${k}" data-pf="${k}" value="${esc(v||'')}"${extra||''}>`}</div>`;
+function editModal(key,focusId,tab){const y=Y();const isNew=key==null;const comb=mode()==='combined';
+ const orig=isNew?[]:y.people.filter(p=>pkey(p)===key).sort(byDt);if(!isNew&&!orig.length)return;
+ const items=isNew?[{id:uid(),src:'manual',name:'',email:'',company:'',address:'',abstract:'',city:'',state:'',country:'',type:'Oral',symposium:'',title:'',date:'',time:'',ov:{}}]:orig.map(p=>({...p,ov:{...(p.ov||{})}}));
+ let ci=Math.max(0,items.findIndex(p=>p.id===focusId));const gov={...((!isNew&&y.gov[key])||{})};
+ const combinedText=()=>comb&&items.length>1;
+ const ctxL=()=>combinedText()?{...letterOf(items,y),ov:gov}:{...letterOf([items[ci]],y),ov:items[ci].ov};
  const types=[...new Set([...Object.keys(y.kindMap),...y.people.map(q=>q.type).filter(Boolean)])].sort();
  const syms=[...new Set(y.people.map(q=>q.symposium).filter(Boolean))].sort();
- openDlg(`<div class="modal-head"><h2>${isNew?'Add a person':'Edit: '+esc(clean(p.name))}</h2><p>${isNew?'Fill in the presentation details. The letter uses the year’s wording.':showText?'Details change this person’s data. Letter text changes this one letter only.':'Details for this presentation. To change the wording of this speaker’s combined letter, use Edit letter on their card.'}</p>
-  ${showText?'<div class="tabs"><button data-tab="details">Details</button><button data-tab="text">Letter text</button></div>':''}</div>
+ const pickHTML=()=>items.length>1?`<label for="pfPick">Presentation</label><select id="pfPick">${items.map((p,i)=>`<option value="${i}"${i===ci?' selected':''}>#${esc(p.abstract||'—')} · ${esc(cap(kindOf(p,y)))} · ${esc(clean(p.title).slice(0,70))}</option>`).join('')}</select>`:'';
+ const p0=items[ci];
+ openDlg(`<div class="modal-head"><h2>${isNew?'Add a person':'Edit: '+esc(clean(p0.name)||'No name')}</h2><p>${isNew?'Fill in the speaker and presentation. The letter uses the year’s wording.':`Speaker details apply to all ${items.length>1?items.length+' of their presentations':'of their letter'}. Letter text changes ${combinedText()?'this speaker’s letter':'this one letter'} only.`}</p>
+  <div class="tabs"><button data-tab="details">Details</button><button data-tab="text">Letter text</button></div></div>
   <div class="modal-body"><div class="ed-wrap"><div>
-   <div id="tabDetails"><div class="fgrid">
-    ${PF.map(([k,lab,full])=>`<div class="${full?'full':''}"><label for="pf_${k}">${lab}</label>${k==='title'||k==='address'?`<textarea id="pf_${k}" data-pf="${k}" rows="${k==='title'?3:2}">${esc(p[k]||'')}</textarea>`:`<input id="pf_${k}" data-pf="${k}" value="${esc(p[k]||'')}"${k==='type'?' list="dlTypes"':k==='symposium'?' list="dlSyms"':''}${k==='name'?' autofocus':''}>`}</div>`).join('')}
-    <div><label for="pf_date">Presentation date</label><input type="date" id="pf_date" data-pf="date" value="${esc(p.date)}"></div>
-    <div><label for="pf_time">Start time (venue time)</label><input type="time" id="pf_time" data-pf="time" value="${esc(p.time)}"></div>
-    </div><div class="hint">Leave the date or time empty and the letter says “To be announced”. The address prints under the company line; leave it empty to skip it.${!isNew&&groupN>1?` Name, email, company and address changes apply to this presentation only; ${groupN-1} other presentation${groupN>2?'s':''} share this speaker.`:''}</div>
+   <div id="tabDetails"><div class="sub-h">Speaker</div><div class="fgrid">${SPF.map(f=>fieldHTML(f,p0[f[0]],f[0]==='name'?' autofocus':'')).join('')}</div>
+    <div class="sub-h">${items.length>1?`Presentations (${items.length})`:'Presentation'}</div>${pickHTML()}
+    <div class="fgrid" id="presFields"></div>
+    <div class="hint">Leave the date or time empty and the letter says “To be announced”. The address prints under the company line; leave it empty to skip it.</div>
+    ${isNew?'':`<div class="btns"><button class="sm" id="edDelPres">${TRASH} Delete this presentation</button></div>`}
     <datalist id="dlTypes">${types.map(t=>`<option value="${esc(t)}">`).join('')}</datalist><datalist id="dlSyms">${syms.map(t=>`<option value="${esc(t)}">`).join('')}</datalist></div>
-   <div id="tabText" hidden>${showText?textEditorHTML():''}</div>
+   <div id="tabText" hidden><div class="hint" id="txtCtx" style="margin:10px 0 0"></div>${textEditorHTML()}</div>
   </div><div class="ed-pv" id="edPv"></div></div></div>
-  <div class="modal-foot">${!isNew&&showText?'<button class="l" id="edReset">Reset text to wording</button>':''}<button id="edCancel">Cancel</button><button class="dark" id="edSave">${isNew?'Add person':'Save'}</button></div>`,true);
- const readDetails=()=>{for(const el of $$('[data-pf]')){const k=el.dataset.pf;p[k]=k==='title'?el.value.replace(/\s+/g,' ').trim():k==='address'?cleanML(el.value):el.value.trim()}};
- const ed=showText?textEditor(()=>letterOf([p],y),p.ov):null;
- let pvT;const pv=()=>{clearTimeout(pvT);pvT=setTimeout(async()=>{if(!window.jspdf)return;if(cur==='text')ed.readOv();else readDetails();const art=await artFor(y);const el=$('#edPv');if(el)el.innerHTML=svgPages(letterOf([p],y),y,art).html},120)};
- const setTab=t=>{if(cur==='text'&&ed)ed.readOv();else readDetails();cur=t;$$('[data-tab]').forEach(b=>b.classList.toggle('sel',b.dataset.tab===t));$('#tabDetails').hidden=t!=='details';$('#tabText').hidden=t!=='text';if(t==='text')ed.fillOv();pv()};
- $$('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));setTab(cur);
+  <div class="modal-foot"><button class="l" id="edReset">Reset text to wording</button><button id="edCancel">Cancel</button><button class="dark" id="edSave">${isNew?'Add person':'Save'}</button></div>`,true);
+ const presFill=()=>{const p=items[ci];$('#presFields').innerHTML=PRF.map(f=>fieldHTML(f,p[f[0]],f[0]==='type'?' list="dlTypes"':f[0]==='symposium'?' list="dlSyms"':'')).join('')+`<div><label for="pf_date">Presentation date</label><input type="date" id="pf_date" data-pf="date" value="${esc(p.date)}"></div><div><label for="pf_time">Start time (venue time)</label><input type="time" id="pf_time" data-pf="time" value="${esc(p.time)}"></div>`};
+ presFill();
+ const readDetails=()=>{for(const el of $$('#tabDetails [data-pf]')){const k=el.dataset.pf;const v=k==='title'?el.value.replace(/\s+/g,' ').trim():k==='address'?cleanML(el.value):el.value.trim();if(SPF.some(f=>f[0]===k))items.forEach(it=>it[k]=v);else items[ci][k]=v}};
+ let cur='details',ed=null,filled=false;
+ const readText=()=>{if(filled&&ed)ed.readOv()};
+ const openText=()=>{ed=textEditor(ctxL,combinedText()?gov:items[ci].ov);ed.fillOv();filled=true;$('#txtCtx').textContent=combinedText()?`Wording for ${clean(items[0].name)||'this speaker'}’s letter, which lists all ${items.length} presentations.`:items.length>1?`Wording for the separate letter for #${items[ci].abstract||'—'}. Pick another presentation on the Details tab.`:''};
+ let pvT;const pv=()=>{clearTimeout(pvT);pvT=setTimeout(async()=>{if(!window.jspdf)return;readDetails();readText();const art=await artFor(y);const el=$('#edPv');if(el)el.innerHTML=svgPages(ctxL(),y,art).html},120)};
+ const setTab=t=>{readDetails();readText();filled=false;cur=t;$$('[data-tab]').forEach(b=>b.classList.toggle('sel',b.dataset.tab===t));$('#tabDetails').hidden=t!=='details';$('#tabText').hidden=t!=='text';if(t==='text')openText();pv()};
+ $$('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));setTab(tab==='text'?'text':'details');
+ if($('#pfPick'))$('#pfPick').onchange=e=>{readDetails();readText();ci=+e.target.value;presFill();pv()};
  $('#dlg').addEventListener('input',e=>{if(e.target.matches('[data-ov]'))$('#ovs_'+e.target.dataset.ov).textContent='edited';pv()});
  $('#edCancel').onclick=closeDlg;
- if($('#edReset'))$('#edReset').onclick=()=>{for(const k in p.ov)delete p.ov[k];ed.fillOv();pv();toast('Letter text reset to the year’s wording. Save to keep it.')};
- $('#edSave').onclick=()=>{if(cur==='text')ed.readOv();else readDetails();p.name=clean(p.name);
-  if(!p.name&&!p.title){toast('Add at least a name and a presentation title.');return}
-  if(isNew){change(`Added ${p.name||'a person'}`);y.people=[...y.people,p];view.sel=p.id;toast(`${p.name} added.`,true)}
-  else{change(`Edited ${p.name||'a letter'}`);y.people=y.people.map(q=>q.id===id?p:q);toast(`Saved changes for ${p.name}.`,true)}
-  persist();closeDlg();renderFilters();renderSettings();renderList();renderPreview()}}
-/* edit the wording of one speaker's combined letter */
-function editLetter(L){const y=Y();if(!L.multi){editPerson(L.base.id,'text');return}const ov={...(y.gov[L.key]||{})};
- openDlg(`<div class="modal-head"><h2>Edit letter: ${esc(clean(L.base.name))}</h2><p>Changes the wording of this speaker’s letter only (${L.items.length} presentations). Presentation details are edited on each row.</p></div>
-  <div class="modal-body"><div class="ed-wrap"><div>${textEditorHTML()}</div><div class="ed-pv" id="edPv"></div></div></div>
-  <div class="modal-foot"><button class="l" id="edReset">Reset text to wording</button><button id="edCancel">Cancel</button><button class="dark" id="edSave">Save</button></div>`,true);
- const getL=()=>({...L,ov});const ed=textEditor(getL,ov);ed.fillOv();
- let pvT;const pv=()=>{clearTimeout(pvT);pvT=setTimeout(async()=>{ed.readOv();const art=await artFor(y);const el=$('#edPv');if(el)el.innerHTML=svgPages(getL(),y,art).html},120)};pv();
- $('#dlg').addEventListener('input',e=>{if(e.target.matches('[data-ov]'))$('#ovs_'+e.target.dataset.ov).textContent='edited';pv()});
- $('#edCancel').onclick=closeDlg;
- $('#edReset').onclick=()=>{for(const k in ov)delete ov[k];ed.fillOv();pv();toast('Letter text reset to the year’s wording. Save to keep it.')};
- $('#edSave').onclick=()=>{ed.readOv();change(`Edited letter for ${clean(L.base.name)}`);const g={...y.gov};if(Object.keys(ov).length)g[L.key]=ov;else delete g[L.key];y.gov=g;persist();closeDlg();renderList();renderPreview();toast(`Saved the letter for ${clean(L.base.name)}.`,true)}}
-
+ $('#edReset').onclick=()=>{const o=combinedText()?gov:items[ci].ov;for(const k in o)delete o[k];if(cur==='text')openText();pv();toast('Letter text reset to the year’s wording. Save to keep it.')};
+ if($('#edDelPres'))$('#edDelPres').onclick=async()=>{readDetails();readText();const p=items[ci];
+  if(!await confirmDlg('Delete this presentation?',`Removes #${esc(p.abstract||'—')} “${esc(clean(p.title))}” from ${esc(clean(p.name))}${items.length>1?'’s letter':''}. Other changes in the edit window are not saved.`,'Delete',true))return;
+  change(`Deleted ${clean(p.name)||'a presentation'} #${p.abstract||''}`);y.people=y.people.filter(q=>q.id!==p.id);if(view.sel===p.id)view.sel=null;persist();renderFilters();renderList();renderPreview();toast(`Deleted presentation #${p.abstract||'—'}.`,true)};
+ $('#edSave').onclick=()=>{readDetails();readText();items.forEach(it=>it.name=clean(it.name));
+  if(!items[0].name&&!items[0].title){toast('Add at least a name and a presentation title.');return}
+  const nm=items[0].name||'a person';change(isNew?`Added ${nm}`:`Edited ${nm}`);
+  const byIdNew=new Map(items.map(it=>[it.id,it]));y.people=isNew?[...y.people,...items]:y.people.map(q=>byIdNew.get(q.id)||q);
+  const g={...y.gov};if(!isNew)delete g[key];if(items.length>1&&Object.keys(gov).length)g[pkey(items[0])]=gov;y.gov=g;
+  if(isNew)view.sel=items[0].id;persist();closeDlg();renderFilters();renderSettings();renderList();renderPreview();toast(isNew?`${nm} added.`:`Saved changes for ${nm}.`,true)}}
+const editPerson=(id,tab)=>{const p=id&&byId(id);editModal(p?pkey(p):null,id,tab)};
 /* ---------------- import ---------------- */
 const FIELDS=[['abstract','Abstract number',['abstractnumber','abstractno','abstract','abstractid','controlid']],['symposium','Symposium',['symposiumname','symposium','session','sessionname']],['date','Date',['date','presentationdate','sessiondate','day']],['time','Start time',['starttime','time','presentationtime','start']],['type','Abstract type',['abstracttype','presentationtype','type','format']],['title','Presentation title',['abstracttitle','presentationtitle','title']],['name','Speaker name',['speakersname','speakername','presenter','presentername','name','fullname']],['company','Company / affiliation',['speakerscompany','company','affiliation','organization','institution']],['address','Street address',['speakersaddress','streetaddress','mailingaddress','address1','address']],['city','City',['speakerscity','city']],['state','State',['speakersstate','state','province']],['country','Country',['speakerscountry','country']],['email','Email',['speakersemail','email','emailaddress']]];
 const hnorm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -887,23 +895,27 @@ async function zipPdfs(letters,label){if(busy||!letters.length)return;const y=Y(
   if(choice==='mark'&&saved.length)setSent(saved,true,`Marked ${saved.length.toLocaleString()} letters as Sent`);
   toast(cancel?'Stopped.':`${pl(done,'letter')} ready${choice==='mark'&&saved.length?' and marked Sent':''}.`,choice==='mark'&&saved.length>0)}catch(e){toast('Something went wrong: '+e.message)}
  busy=false;prog(false);renderList();renderPreview()}
-async function toggleSend(L){const on=sentState(L)!=='sent';const nm=clean(L.base.name)||'this speaker';
- if(!await confirmDlg(on?'Mark as Sent?':'Clear the Sent mark?',on?`Records the letter for <b>${esc(nm)}</b>${L.multi?` (${L.items.length} presentations)`:''} as Sent. Nothing is emailed or downloaded.`:`The letter for <b>${esc(nm)}</b> will show as not sent.`,on?'Mark as Sent':'Clear mark'))return;setSent([L],on,`${on?'Marked':'Unmarked'} ${clean(L.base.name)||'letter'} ${on?'as':'from'} Sent`);renderList();renderPreview();toast(on?`${clean(L.base.name)} marked as Sent.`:`Sent mark cleared for ${clean(L.base.name)}.`,true)}
+async function toggleSend(Ls){Ls=[].concat(Ls);const items=Ls.flatMap(L=>L.items);const on=sentState({items})!=='sent';const nm=clean(Ls[0].base.name)||'this speaker';const what=Ls.length>1?`${Ls.length} letters for <b>${esc(nm)}</b>`:`the letter for <b>${esc(nm)}</b>${Ls[0].multi?` (${Ls[0].items.length} presentations)`:''}`;
+ if(!await confirmDlg(on?'Mark as Sent?':'Clear the Sent mark?',on?`Records ${what} as Sent. Nothing is emailed or downloaded.`:`${cap(what)} will show as not sent.`,on?'Mark as Sent':'Clear mark'))return;
+ setSent(Ls,on,`${on?'Marked':'Unmarked'} ${nm} ${on?'as':'from'} Sent`);renderList();renderPreview();toast(on?`${nm} marked as Sent.`:`Sent mark cleared for ${nm}.`,true)}
+async function delSpeaker(key){const y=Y();const letters=CARDS.get(key)||[];const ids=new Set(letters.flatMap(L=>L.items.map(p=>p.id)));if(!ids.size)return;const p=letters[0].base;const nm=clean(p.name)||'this speaker';
+ if(!await confirmDlg(`Delete ${nm}?`,`Removes ${ids.size===1?'their presentation':pl(ids.size,'presentation')} ${ids.size<sameSpeaker(p).length?'shown here ':''}from the ${esc(y.name)} list. You can undo this.`,'Delete',true))return;
+ change(`Deleted ${nm}`);y.people=y.people.filter(q=>!ids.has(q.id));if(ids.has(view.sel))view.sel=null;persist();renderFilters();renderList();renderPreview();toast(`Deleted ${nm}.`,true)}
 function filterLabel(){const parts=[];if(view.sym!=='all')parts.push(slug(view.sym).slice(0,30));if(view.kind!=='all')parts.push(slug(view.kind.replace('k:','')));if(view.status!=='all')parts.push(view.status);if(view.q)parts.push('search-'+slug(view.q).slice(0,20));return (mode()==='combined'?'BySpeaker_':'ByPresentation_')+(parts.join('_')||'All')}
 
 /* ---------------- events: list & preview ---------------- */
-function select(id){view.sel=id;$$('.lt.sel').forEach(e=>e.classList.remove('sel'));if(mode()==='combined'){const p=byId(id);const k=p&&pkey(p);const h=k&&[...$$('.grp-h[data-key]')].find(e=>e.dataset.key===k);h&&h.classList.add('sel')}else{const el=$(`.lt[data-id="${CSS.escape(id)}"]`);el&&el.classList.add('sel')}$('#pvcol').classList.add('open');renderPreview()}
-function delLetter(id){const y=Y();const p=byId(id);if(!p)return;change(`Deleted ${clean(p.name)||'a presentation'} #${p.abstract||''}`);y.people=y.people.filter(q=>q.id!==id);if(view.sel===id)view.sel=null;persist();renderFilters();renderList();renderPreview();toast(`Deleted ${clean(p.name)}’s presentation #${p.abstract||'—'}.`,true)}
-$('#list').addEventListener('click',e=>{const go=e.target.closest('[data-go]');if(go){const g=go.dataset.go;if(g==='more'){view.limit+=60;renderList()}else if(g==='import')$('#importFile').click();else if(g==='add')editPerson(null);else if(g==='reset'){view.q='';view.kind='all';view.sym='all';view.status='all';$('#q').value='';renderFilters();renderList()}return}
- const ga=e.target.closest('[data-ga]');if(ga){const g=Y().people.filter(p=>pkey(p)===ga.dataset.k).sort(byDt);zipPdfs(g.map(p=>letterOf([p],Y())),slug(splitName(g[0].name).last||g[0].name));return}
- const la=e.target.closest('[data-la]');if(la){const h=la.closest('.grp-h');const p=byId(h.dataset.id);const L=letterOf(sameSpeaker(p),Y());const a=la.dataset.la;if(a==='pdf')downloadOne(L);else if(a==='send')toggleSend(L);else editLetter(L);return}
- const row=e.target.closest('.lt');if(!row)return;const id=row.dataset.id;const a=e.target.closest('[data-a]');
- if(!a){select(id);return}const p=byId(id);const L1=letterOf([p],Y());
- if(a.dataset.a==='pdf1')downloadOne(L1);else if(a.dataset.a==='send1')toggleSend(L1);else if(a.dataset.a==='edit')editPerson(id);else if(a.dataset.a==='del')delLetter(id)});
-$('#list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('lt'))select(e.target.dataset.id)});
-$('#pvHead').addEventListener('click',e=>{if(e.target.closest('#pvClose')){$('#pvcol').classList.remove('open');return}const a=e.target.closest('[data-pa]');if(!a)return;const L=letterForSel();if(!L)return;const k=a.dataset.pa;
- if(k==='pdf')downloadOne(L);else if(k==='send')toggleSend(L);else if(k==='edit'){if(L.multi)editLetter(L);else editPerson(L.base.id,'text')}else if(k==='zoom')openLightbox();
- else{const p=byId(view.sel);const all=sameSpeaker(p);const i=all.indexOf(p);const n=all[(i+(k==='next'?1:all.length-1))%all.length];select(n.id)}});
+function select(id){view.sel=id;$$('.lt.sel').forEach(e=>e.classList.remove('sel'));const el=$(`.lt[data-id="${CSS.escape(id)}"]`);el&&el.classList.add('sel');$('#pvcol').classList.add('open');renderPreview()}
+$('#list').addEventListener('click',e=>{const go=e.target.closest('[data-go]');if(go){const g=go.dataset.go;if(g==='more'){view.limit+=60;renderList()}else if(g==='import')$('#importFile').click();else if(g==='add')editModal(null);else if(g==='reset'){view.q='';view.kind='all';view.sym='all';view.status='all';$('#q').value='';renderFilters();renderList()}return}
+ const ca=e.target.closest('[data-ca]');if(ca){const key=ca.closest('.grp').dataset.key;const letters=CARDS.get(key)||[];if(!letters.length)return;const a=ca.dataset.ca;const p=letters[0].base;
+  if(a==='pdf'){if(letters.length===1)downloadOne(letters[0]);else zipPdfs(letters,slug(splitName(p.name).last||p.name)||'speaker')}
+  else if(a==='send')toggleSend(letters);
+  else if(a==='edit'){const sel=byId(view.sel);editModal(key,sel&&pkey(sel)===key?sel.id:letters[0].items[0].id)}
+  else if(a==='del')delSpeaker(key);return}
+ const row=e.target.closest('.lt,.grp-h');if(row)select(row.dataset.id)});
+$('#list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.lt,.grp-h'))select(e.target.dataset.id)});
+$('#pvHead').addEventListener('click',e=>{if(e.target.closest('#pvClose')){$('#pvcol').classList.remove('open');return}const a=e.target.closest('[data-pa]');if(!a)return;const L=letterForSel();if(!L)return;const k=a.dataset.pa;const p=byId(view.sel);
+ if(k==='pdf')downloadOne(L);else if(k==='pdf1')downloadOne(letterOf([p],Y()));else if(k==='send')toggleSend(L);else if(k==='edit')editModal(L.key,view.sel,'text');else if(k==='zoom')openLightbox();
+ else{const all=sameSpeaker(p);const i=all.indexOf(p);const n=all[(i+(k==='next'?1:all.length-1))%all.length];select(n.id)}});
 $('#q').addEventListener('input',e=>{view.q=e.target.value;view.limit=60;$('#qClr').classList.toggle('on',!!view.q);refresh()});
 $('#qClr').onclick=()=>{view.q='';$('#q').value='';view.limit=60;renderList();$('#q').focus()};
 $('#fKind').onchange=e=>{view.kind=e.target.value;view.limit=60;renderList()};
@@ -952,7 +964,7 @@ function upgradeYear(y,n){const b=newYear(n);y=y||{};const old=(y.ver||1)<2;
  return out}
 $('#btnImport').onclick=()=>$('#importFile').click();
 $('#importFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
-$('#btnAdd').onclick=()=>editPerson(null);
+$('#btnAdd').onclick=()=>editModal(null);
 $('#btnExportXlsx').onclick=exportXlsx;
 $('#btnClearPeople').onclick=async()=>{const y=Y();if(!y.people.length)return;if(!await confirmDlg('Clear the list?',`Removes all ${y.people.length.toLocaleString()} presentations from ${esc(y.name)}. Wording and artwork stay.`,'Clear list',true))return;change(`Cleared the ${y.name} list`);y.people=[];y.gov={};view.sel=null;persist();renderAll();toast('List cleared.',true)};
 const EVLAB={meeting:'meeting name',meetingDates:'meeting dates',location:'location',venue:'venue',hostCity:'host city',tz:'time zone',tzStyle:'time zone label',tzCustom:'time zone label'};
@@ -990,8 +1002,8 @@ $('#btnClearSent').onclick=async()=>{const y=Y();const n=y.people.filter(p=>p.se
 const TOUR=[['#secYear','Years and the data file','Each meeting year has its own speakers, wording and header art. Save all data (.json) to keep a copy or hand the work to a colleague; they open it with “Open data file…”.'],
  ['#secPeople','Bring in the speakers','Import the accepted-presentations spreadsheet, or add someone by hand. Re-importing an updated export updates the list without losing hand edits.'],
  ['.search','Find anyone fast','Search by name, email, title, abstract number or symposium. The ✕ clears it. The filters narrow by type, symposium or status, such as date/time to be announced or not sent yet.'],
- ['.seg','One letter per speaker, or one per presentation','By default each speaker gets one letter listing all of their accepted presentations. Switch to “One per presentation” for separate letters. “Single PDF” on any row also gives just that one.'],
- ['#list','Send and download','Download PDF asks whether to mark the letter as Sent. The Send button just records it as Sent; nothing is emailed.'],
+ ['.seg','One letter per speaker, or one per presentation','By default each speaker gets one letter listing all of their accepted presentations. Switch to “One per presentation” for separate letters. The preview’s “Single PDF” button also gives a letter for just the selected presentation.'],
+ ['#list','Everything on the speaker bar','Each speaker’s bar has PDF, Send, Edit and Delete. Download PDF asks whether to mark the letter as Sent; Send just records it as Sent (nothing is emailed). Click a presentation to preview it.'],
  ['#pvcol','The letter, as it will print','Click a letter to preview it, and click the page to see it full size. Edit letter changes the wording of that one letter.'],
  ['#secText','Wording for every letter','Change the wording here and every letter updates. {Merge fields} pull in each person’s details.'],
  ['#btnUndo','Undo and redo','Every change can be undone or redone here (or with Ctrl+Z / Ctrl+Y).']];
