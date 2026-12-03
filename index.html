@@ -308,6 +308,8 @@ button.sent:hover{background:#d7eed9;border-color:var(--green)}
       <label for="evLoc">Location <span class="val">{location}</span></label><input id="evLoc" data-ev="location">
       <label for="evVenue">Venue <span class="val">{venue}</span></label><input id="evVenue" data-ev="venue">
       <label for="evHost">Host city <span class="val">{hostCity}</span></label><input id="evHost" data-ev="hostCity">
+      <label for="evNote">Note after the date &amp; time <span class="val">{whenNote}</span></label><input id="evNote" data-ev="whenNote">
+      <div class="hint">Printed in italics after the date and time, only when a presentation has both. Leave empty to drop it.</div>
       <div class="row">
         <div><label for="evTz">Venue time zone</label>
           <select id="evTz" data-ev="tz">
@@ -474,17 +476,17 @@ const SEC_INFO=Object.fromEntries([...SECS,...MULTI_SECS].map(s=>[s[0],s]));
 const OLD_OPENING='On behalf of TMS (The Minerals, Metals & Materials Society), we are pleased to inform you that your presentation has been accepted for the {meeting} set for {meetingDates}, in {location}. The event will be held at the {venue}.';
 const DEF_TPL={
  date:'{today}',
- recipient:'{name}\n{company}\n{address}\n{city}, {state}, {country}\n{email}',
+ recipient:'{name}\n{company}\n{address}\n{city}, {state}, {country}\n{email}\n',
  salutation:'Dear {name},',
  opening:'On behalf of TMS (The Minerals, Metals & Materials Society), we are pleased to inform you that your {presentations} {hasHave} been accepted for the {meeting} set for {meetingDates}, in {location}. The event will be held at the {venue}.',
  listed:'You are listed to give the following {kind} accepted presentation:',
  listedMulti:'You are listed to give the following {count} accepted presentations:',
- details:'Symposium: {symposium}\nPresentation: {title}\nDate & Time: {when}',
- detailsMulti:'Type: {Kind}\nSymposium: {symposium}\nPresentation: {title}\nDate & Time: {when}',
+ details:'Symposium: {symposium}\nPresentation: {title}\nDate & Time: {when}{whenNote}',
+ detailsMulti:'Type: {Kind}\nSymposium: {symposium}\nPresentation: {title}\nDate & Time: {when}{whenNote}',
  body:'We appreciate your participation in the conference program and are confident that you will benefit both personally and professionally by your contribution to this important international conference.\n\nPlease note that this invitation to participate and the acceptance of your abstract does not include complimentary registration or travel support for the conference.\n\nAgain, on behalf of TMS and the conference organizers, we look forward to seeing you in {hostCity}!',
  closing:'Sincerely,',
  signature:'TMS Programming Staff\nTMS (The Minerals, Metals & Materials Society)\n5700 Corporate Drive Suite 750\nPittsburgh, Pennsylvania 15237, USA\nE-mail: programming@tms.org'};
-const DEF_EVENT={meeting:'TMS 2027 Annual Meeting',meetingDates:'March 14–18, 2027',location:'Orlando, Florida, USA',venue:'Orlando World Center Marriott',hostCity:'Orlando, Florida',tz:'America/New_York',tzStyle:'short',tzCustom:''};
+const DEF_EVENT={meeting:'TMS 2027 Annual Meeting',meetingDates:'March 14–18, 2027',location:'Orlando, Florida, USA',venue:'Orlando World Center Marriott',hostCity:'Orlando, Florida',whenNote:'(Subject to Change)',tz:'America/New_York',tzStyle:'short',tzCustom:''};
 const DEF_KIND={Oral:'oral',StudentOral:'oral',Invited:'invited',Keynote:'keynote',Poster:'poster',StudentPoster:'poster'};
 const DEF_LAYOUT={fontSize:11.5,margin:72,top:60,hgap:16,bottom:50};
 const DEF_OUT={pattern:'TMS{year}_Acceptance_{last}_{first}_{abstract}',patternMulti:'TMS{year}_Acceptance_{last}_{first}_{count}-presentations',folders:'none',perZip:'400',mode:'combined'};
@@ -540,7 +542,7 @@ const protect=s=>String(s??'').replace(/\*/g,MK_B).replace(/_/g,MK_U);
 const unprotect=s=>String(s).replace(//g,'*').replace(//g,'_');
 function vals(p,y,extra){const {first,last}=splitName(p.name);const k=kindOf(p,y);
  const o={today:todayStr(),year:y.name,name:clean(p.name),first,last,company:p.company,city:p.city,state:p.state,country:p.country,email:p.email,symposium:p.symposium,title:p.title,kind:k,Kind:cap(k),type:p.type,abstract:p.abstract,when:whenStr(p,y),date:fmtDate(p.date)||'To be announced',time:fmtTime(p.time)?fmtTime(p.time)+(tzLabel(p.date,p.time,y)?' '+tzLabel(p.date,p.time,y):''):'To be announced',count:'1',presentations:'presentation',hasHave:'has',...y.event,...(extra||{})};
- for(const key in o)o[key]=protect(clean(o[key]));o.address=protect(cleanML(p.address));return o}
+ for(const key in o)o[key]=protect(clean(o[key]));o.address=protect(cleanML(p.address));const nt=clean(y.event.whenNote);o.whenNote=nt&&ymd(p.date)&&fmtTime(p.time)?' __'+protect(nt)+'__':'';return o}
 function fill(tpl,v){const out=[];for(const line of String(tpl??'').split('\n')){const ks=[...line.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).filter(k=>k in v);
   if(ks.length&&ks.every(k=>!v[k])&&line.replace(/\{(\w+)\}/g,'').replace(/[\s,;:·|–-]/g,'')==='')continue;
   let s=line.replace(/\{(\w+)\}/g,(m,k)=>k in v?(v[k]||'\u0000'):m);
@@ -589,7 +591,7 @@ function layout(L,y,fs,art,contName){const ops=[];const lay={...DEF_LAYOUT,...y.
  const newPage=()=>{pg++;cy=lay.top+fs;if(contName){ops.push({t:'txt',pg,x:Mg,y:lay.top-fs*0.4,s:`${contName}, page ${pg+1}`,fk:'reg',size:8.5,c:1});cy+=fs*0.6}};
  const nl=()=>{if(cy>bottom)newPage()};
  const put=(segs,x)=>{let cx=x;for(const g of merge(segs)){if(g.s.trim())ops.push({t:'txt',pg,x:cx,y:cy,s:g.s,fk:g.fk,size:fs});cx+=g.w}};
- const block=(text,lhh,after)=>{if(!String(text).trim())return;let first=true;for(const src of String(text).split('\n')){if(!src.trim()){if(!first)cy+=gap;continue}for(const ln of wrapLine(src,maxW,fs)){nl();put(ln,Mg);cy+=lhh}first=false}cy+=after};
+ const block=(text,lhh,after)=>{if(!String(text).trim())return;const all=String(text).split('\n');let tail=0;while(all.length&&!all[all.length-1].trim()){all.pop();tail++}let first=true;for(const src of all){if(!src.trim()){if(!first)cy+=gap;continue}for(const ln of wrapLine(src,maxW,fs)){nl();put(ln,Mg);cy+=lhh}first=false}cy+=after+tail*lh};
  block(L.date,lh,gap);
  block(L.recipient,fs*1.25,gap);
  block(L.salutation,lh,gap*0.7);
@@ -692,7 +694,7 @@ function renderSettings(){const y=Y();
  $('#tzCustomWrap').hidden=y.event.tzStyle!=='custom';tzSample();
  const types=[...new Set([...Object.keys(y.kindMap),...y.people.map(p=>p.type).filter(Boolean)])].sort();
  $('#kindMap').innerHTML=types.map(t=>`<span>${esc(t)}</span><select data-kind="${esc(t)}">${KINDS.map(k=>`<option value="${k}"${kindOf({type:t},y)===k?' selected':''}>${cap(k)}</option>`).join('')}</select>`).join('');
- const tokenList=['name','first','last','company','address','city','state','country','email','symposium','title','kind','Kind','when','date','time','abstract','count','presentations','hasHave','today','meeting','meetingDates','location','venue','hostCity','year'];
+ const tokenList=['name','first','last','company','address','city','state','country','email','symposium','title','kind','Kind','when','whenNote','date','time','abstract','count','presentations','hasHave','today','meeting','meetingDates','location','venue','hostCity','year'];
  $('#tplFields').innerHTML=TPL_ORDER.map(k=>{const [,lab,hint,rows]=SEC_INFO[k];return `<label for="tpl_${k}">${esc(lab)}</label><textarea id="tpl_${k}" data-tpl="${k}" rows="${rows}">${esc(y.tpl[k])}</textarea>${hint?`<div class="hint">${esc(hint)}</div>`:''}`}).join('')+
   `<div class="sub-h">Merge fields (click to add at the cursor)</div><div class="chips" id="tokChips">${tokenList.map(t=>`<button class="chip" data-tok="${t}">{${t}}</button>`).join('')}</div><div class="hint">Use <b>**bold**</b> or <b>__italic__</b> anywhere. Changes apply to every letter except text you edited on a single letter.</div><div class="btns"><button id="btnResetText">Reset wording</button></div>`;
  $('#hdrPrev').innerHTML=hdrSrc(y)?`<img src="${esc(hdrSrc(y))}" alt="Header">`:'<em>No header</em>';
@@ -961,13 +963,15 @@ function upgradeYear(y,n){const b=newYear(n);y=y||{};const old=(y.ver||1)<2;
  delete out.mail;
  if(old){if(out.kindMap.Invited==='oral')out.kindMap.Invited='invited';if(out.kindMap.Keynote==='oral')out.kindMap.Keynote='keynote';if(!y.art||y.art.sig==null)out.art.sig='builtin';if(out.tpl.opening===OLD_OPENING)out.tpl.opening=DEF_TPL.opening;if(out.tpl.recipient==='{name}\n{company}\n{city}, {state}, {country}\n{email}')out.tpl.recipient=DEF_TPL.recipient;if(!y.out||!y.out.mode)out.out.mode='combined';if(out.art.sigH===40)out.art.sigH=24}
  if(out.art.sig==='builtin'&&out.art.sigH===34)out.art.sigH=24;
+ if(out.tpl.recipient==='{name}\n{company}\n{address}\n{city}, {state}, {country}\n{email}'||out.tpl.recipient==='{name}\n{company}\n{city}, {state}, {country}\n{email}')out.tpl.recipient=DEF_TPL.recipient;
+ for(const k of ['details','detailsMulti'])if(out.tpl[k]&&!out.tpl[k].includes('{whenNote}')&&/Date & Time: \{when\}$/.test(out.tpl[k]))out.tpl[k]=out.tpl[k]+'{whenNote}';
  return out}
 $('#btnImport').onclick=()=>$('#importFile').click();
 $('#importFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
 $('#btnAdd').onclick=()=>editModal(null);
 $('#btnExportXlsx').onclick=exportXlsx;
 $('#btnClearPeople').onclick=async()=>{const y=Y();if(!y.people.length)return;if(!await confirmDlg('Clear the list?',`Removes all ${y.people.length.toLocaleString()} presentations from ${esc(y.name)}. Wording and artwork stay.`,'Clear list',true))return;change(`Cleared the ${y.name} list`);y.people=[];y.gov={};view.sel=null;persist();renderAll();toast('List cleared.',true)};
-const EVLAB={meeting:'meeting name',meetingDates:'meeting dates',location:'location',venue:'venue',hostCity:'host city',tz:'time zone',tzStyle:'time zone label',tzCustom:'time zone label'};
+const EVLAB={meeting:'meeting name',meetingDates:'meeting dates',location:'location',venue:'venue',hostCity:'host city',whenNote:'date note',tz:'time zone',tzStyle:'time zone label',tzCustom:'time zone label'};
 const LAYLAB={margin:'side margins',top:'top margin',hgap:'space under the header',bottom:'bottom margin',fontSize:'text size'};
 const OUTLAB={pattern:'file name',patternMulti:'file name (several presentations)',folders:'zip folders',perZip:'letters per zip'};
 $('#aside').addEventListener('input',e=>{const t=e.target;const y=Y();let prev=true;
